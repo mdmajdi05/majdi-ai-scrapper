@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Majdi Data Scraper</title>
+<style>
+  :root{
+    --bg:#070b1c; --bg2:#0b1024;
+    --card:rgba(255,255,255,.045);
+    --card2:rgba(255,255,255,.03);
+    --border:rgba(255,255,255,.10);
+    --border-strong:rgba(255,255,255,.18);
+    --text:#e8ecf8; --muted:#93a0bd; --faint:#6b7899;
+    --accent:#6366f1; --accent2:#8b5cf6; --fuchsia:#d946ef;
+    --green:#10b981; --green2:#34d399; --amber:#f59e0b; --red:#f43f5e;
+    --cyan:#22d3ee;
+    --grad:linear-gradient(100deg,#6366f1,#8b5cf6 45%,#d946ef);
+    --grad-green:linear-gradient(100deg,#22d3ee,#10b981);
+    --ring:0 0 0 3px rgba(99,102,241,.28);
+    --shadow:0 24px 60px -24px rgba(0,0,0,.75);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ min-height:100%; }
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,"Inter",Arial,sans-serif;
+    background:var(--bg); color:var(--text); margin:0;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  /* ---------- animated aurora background ---------- */
+  .aurora{ position:fixed; inset:0; z-index:-1; overflow:hidden; background:
+    radial-gradient(1200px 700px at 85% -10%, #1b1146 0%, transparent 60%),
+    radial-gradient(1000px 700px at -10% 10%, #07203b 0%, transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2)); }
+  .aurora i{ position:absolute; display:block; border-radius:50%;
+    filter:blur(70px); opacity:.55; mix-blend-mode:screen;
+    animation:float 18s ease-in-out infinite; }
+  .aurora i:nth-child(1){ width:520px; height:520px; left:-120px; top:-120px;
+    background:#4f46e5; }
+  .aurora i:nth-child(2){ width:460px; height:460px; right:-120px; top:80px;
+    background:#d946ef; animation-delay:-6s; }
+  .aurora i:nth-child(3){ width:420px; height:420px; left:40%; bottom:-180px;
+    background:#06b6d4; animation-delay:-11s; }
+  @keyframes float{
+    0%,100%{ transform:translate3d(0,0,0) scale(1); }
+    33%{ transform:translate3d(40px,-30px,0) scale(1.08); }
+    66%{ transform:translate3d(-30px,25px,0) scale(.95); }
+  }
+  /* ---------- header ---------- */
+  .topbar{ position:sticky; top:0; z-index:20;
+    background:rgba(7,11,28,.72); backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--border); }
+  .topbar .in{ max-width:1060px; margin:0 auto; padding:15px 22px;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .logo{ width:38px; height:38px; border-radius:11px; flex:none;
+    background:var(--grad); display:grid; place-items:center; font-size:19px;
+    box-shadow:0 10px 24px -8px rgba(139,92,246,.9); }
+  .topbar h1{ font-size:20px; margin:0; font-weight:800; letter-spacing:.2px;
+    background:linear-gradient(90deg,#fff,#c7d2fe); -webkit-background-clip:text;
+    background-clip:text; color:transparent; }
+  .topbar .tag{ color:var(--muted); font-size:12.5px; }
+  .live-dot{ width:8px; height:8px; border-radius:50%; background:var(--green2);
+    margin-left:auto; box-shadow:0 0 0 0 rgba(52,211,153,.6);
+    animation:pulse 2s infinite; }
+  @keyframes pulse{ 0%{ box-shadow:0 0 0 0 rgba(52,211,153,.55); }
+    70%{ box-shadow:0 0 0 9px rgba(52,211,153,0); }
+    100%{ box-shadow:0 0 0 0 rgba(52,211,153,0); } }
+  .wrap{ max-width:1060px; margin:0 auto; padding:26px 22px 60px; }
+  /* ---------- hero ---------- */
+  .hero{ margin-bottom:22px; }
+  .hero h2{ font-size:34px; line-height:1.15; margin:0 0 10px;
+    font-weight:900; letter-spacing:-.5px; }
+  .hero h2 span{ background:var(--grad); -webkit-background-clip:text;
+    background-clip:text; color:transparent; }
+  .hero p{ margin:0; color:var(--muted); font-size:14.5px; line-height:1.6;
+    max-width:640px; }
+  .chips{ margin-top:16px; display:flex; gap:9px; flex-wrap:wrap; }
+  .chip{ font-size:12px; font-weight:700; padding:6px 13px; border-radius:999px;
+    background:var(--card); border:1px solid var(--border); color:#cdd6f4; }
+  /* ---------- cards ---------- */
+  .card{ position:relative; background:var(--card); border:1px solid var(--border);
+    border-radius:18px; padding:22px; margin-bottom:16px;
+    backdrop-filter:blur(16px); box-shadow:var(--shadow); overflow:hidden; }
+  .card::before{ content:""; position:absolute; left:0; top:18px; bottom:18px;
+    width:3px; border-radius:3px; background:var(--grad); opacity:.9; }
+  .card h2{ font-size:15px; margin:0 0 14px; color:#dbe0f5;
+    display:flex; align-items:center; gap:9px; font-weight:800; }
+  /* step header */
+  .step{ display:flex; align-items:center; gap:11px; margin-bottom:12px; }
+  .badge{ width:26px; height:26px; border-radius:9px; background:var(--grad);
+    color:#fff; font-size:13px; font-weight:800; display:inline-flex;
+    align-items:center; justify-content:center; flex:none;
+    box-shadow:0 8px 20px -8px rgba(139,92,246,.95); }
+  .step .lbl{ font-weight:800; font-size:15.5px; }
+  .hint{ color:var(--muted); font-size:12.8px; margin-top:10px; line-height:1.6; }
+  /* ---------- inputs ---------- */
+  label.f{ display:block; font-weight:700; font-size:12.8px; margin:0 0 7px;
+    color:#c4ccec; }
+  textarea,input[type=text],select{
+    width:100%; padding:12px 13px; border-radius:11px;
+    border:1px solid var(--border-strong); background:rgba(6,10,24,.55);
+    color:var(--text); font-size:14px; font-family:inherit; outline:none;
+    transition:border-color .15s, box-shadow .15s; }
+  textarea::placeholder,input::placeholder{ color:var(--faint); }
+  textarea:focus,input[type=text]:focus,select:focus{
+    border-color:var(--accent2); box-shadow:var(--ring); }
+  textarea{ min-height:118px; font-family:Consolas,ui-monospace,monospace;
+    resize:vertical; line-height:1.5; }
+  select{ appearance:none; cursor:pointer;
+    background-image:linear-gradient(45deg,transparent 50%,#8ea0c9 50%),
+      linear-gradient(135deg,#8ea0c9 50%,transparent 50%);
+    background-position:calc(100% - 18px) 55%, calc(100% - 13px) 55%;
+    background-size:5px 5px,5px 5px; background-repeat:no-repeat;
+    padding-right:38px; }
+  select option{ background:#0b1024; color:var(--text); }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  @media (max-width:640px){ .grid2{ grid-template-columns:1fr; } }
+  .check{ display:flex; align-items:center; gap:10px; margin-top:16px;
+    font-weight:600; font-size:14px; cursor:pointer;
+    background:var(--card2); border:1px solid var(--border); border-radius:12px;
+    padding:12px 14px; transition:border-color .15s, background .15s; }
+  .check:hover{ border-color:var(--border-strong); background:var(--card); }
+  .check input{ width:18px; height:18px; accent-color:var(--accent); }
+  /* ---------- buttons ---------- */
+  .btn{ position:relative; background:var(--grad); color:#fff; border:0;
+    padding:15px 32px; border-radius:12px; font-weight:800; font-size:15px;
+    cursor:pointer; letter-spacing:.2px; overflow:hidden;
+    box-shadow:0 18px 40px -16px rgba(139,92,246,.9);
+    transition:transform .08s, box-shadow .2s, filter .2s; }
+  .btn:hover{ filter:brightness(1.08); box-shadow:0 22px 46px -14px rgba(217,70,239,.85); }
+  .btn:active{ transform:translateY(1px); }
+  .btn:disabled{ background:#3a3f63; box-shadow:none; cursor:not-allowed; }
+  .btnrow{ margin-top:18px; display:flex; align-items:center; gap:14px;
+    flex-wrap:wrap; }
+  /* ---------- banners ---------- */
+  .err{ background:rgba(244,63,94,.12); border:1px solid rgba(244,63,94,.4);
+    color:#fecdd3; padding:14px 16px; border-radius:14px; margin-bottom:16px;
+    font-weight:600; }
+  .ok{ position:relative; overflow:hidden;
+    background:linear-gradient(120deg,rgba(16,185,129,.16),rgba(34,211,238,.08));
+    border:1px solid rgba(52,211,153,.35); padding:20px 22px;
+    border-radius:18px; margin-bottom:16px; }
+  .ok .big{ font-size:24px; font-weight:900; color:#6ee7b7; }
+  .ok .sub{ color:#b7c3e0; font-size:13px; margin-top:6px; line-height:1.6; }
+  .pill{ display:inline-block; background:rgba(99,102,241,.16);
+    border:1px solid rgba(99,102,241,.35); color:#c7d2fe; border-radius:999px;
+    padding:4px 12px; font-size:12px; margin:8px 7px 0 0; font-weight:700; }
+  /* ---------- progress ---------- */
+  .pghead{ display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:12px; font-weight:700; }
+  .pct{ font-size:26px; font-weight:900;
+    background:var(--grad-green); -webkit-background-clip:text;
+    background-clip:text; color:transparent; }
+  .track{ background:rgba(255,255,255,.07); border-radius:999px; height:16px;
+    overflow:hidden; border:1px solid var(--border); }
+  .fill{ position:relative; width:0%; height:100%; border-radius:999px;
+    background:var(--grad-green); transition:width .45s cubic-bezier(.22,1,.36,1);
+    box-shadow:0 0 22px -2px rgba(34,211,238,.7); }
+  .fill::after{ content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+    animation:shimmer 1.5s linear infinite; }
+  @keyframes shimmer{ from{ transform:translateX(-100%); }
+    to{ transform:translateX(100%); } }
+  .phase{ margin-top:12px; font-size:13.5px; color:#dbe0f5; font-weight:600; }
+  .live{ margin-top:9px; font-size:12.5px; color:var(--amber); font-weight:600;
+    display:flex; align-items:center; gap:8px; }
+  pre.log{ background:rgba(3,6,18,.72); border:1px solid var(--border);
+    border-radius:12px; padding:14px; font-size:12px; max-height:240px;
+    overflow:auto; white-space:pre-wrap; color:#9fb0d6; line-height:1.55;
+    font-family:Consolas,ui-monospace,monospace; margin:12px 0 0; }
+  /* ---------- result table ---------- */
+  .tablebox{ max-height:490px; overflow:auto; border:1px solid var(--border);
+    border-radius:12px; background:rgba(3,6,18,.35); }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th,td{ border-bottom:1px solid var(--border); padding:9px 12px;
+    text-align:left; word-break:break-word; vertical-align:top; }
+  thead th{ background:rgba(11,16,36,.96); position:sticky; top:0; z-index:1;
+    font-weight:800; color:#c7d2fe; backdrop-filter:blur(6px); }
+  tbody tr:nth-child(even){ background:rgba(255,255,255,.025); }
+  tbody tr:hover{ background:rgba(99,102,241,.10); }
+  /* ---------- downloads ---------- */
+  .dl{ display:inline-flex; align-items:center; gap:8px; padding:13px 24px;
+    border-radius:12px; text-decoration:none; font-weight:800; font-size:14px;
+    color:#fff; transition:filter .18s, transform .08s, box-shadow .2s; }
+  .dl:active{ transform:translateY(1px); }
+  .dl.json{ background:var(--grad);
+    box-shadow:0 16px 36px -16px rgba(139,92,246,.9); }
+  .dl.json:hover{ filter:brightness(1.08); }
+  .dl.xlsx{ background:linear-gradient(100deg,#f59e0b,#f97316);
+    box-shadow:0 16px 36px -16px rgba(249,115,22,.9); }
+  .dl.xlsx:hover{ filter:brightness(1.08); }
+  .again{ color:#a5b4fc; margin-left:14px; font-weight:700;
+    text-decoration:none; font-size:14px; }
+  .again:hover{ text-decoration:underline; }
+  .foot{ text-align:center; color:var(--faint); font-size:12px; margin-top:26px; }
+  @media (max-width:640px){
+    .hero h2{ font-size:26px; }
+    .topbar .tag{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<div class="topbar"><div class="in">
+  <div class="logo">🗂</div>
+  <h1>Majdi Data Scraper</h1>
+  <span class="tag">kisi bhi website ka product data — seconds me</span>
+  <a href="/proxies" style="margin-left:auto; color:#c7d2fe; font-size:13px; font-weight:700; text-decoration:none; padding:6px 12px; border:1px solid var(--border-strong); border-radius:999px; background:var(--card);">🔌 Proxy Manager</a>
+  <span class="live-dot" style="margin-left:8px;" title="online"></span>
+</div></div>
+
+<div class="wrap">
+
+  {% if not (result and result.running) and not (result and not result.running) %}
+  <div class="hero">
+    <h2>Universal Hybrid Web Scraper — <span>Zero-AI &amp; 100M+ Ready</span></h2>
+    <p>Kisi bhi website ya listing URL ko daalein. Free-first engine pehle Structured Data aur Heuristic DOM se extract karta hai, adaptive anti-rate-limit shield ke saath bina block hue streaming storage me save karta hai.</p>
+    <div class="chips">
+      <span class="chip">🆓 Zero-AI Default</span>
+      <span class="chip">🛡 Anti-Rate-Limit Shield</span>
+      <span class="chip">📄 One / Range / All Pages</span>
+      <span class="chip">📦 100M+ Stream &amp; Live Download</span>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if error %}<div class="err">⚠ {{ error }}</div>{% endif %}
+
+  {% if result and result.running %}
+  <!-- ---------- LIVE PROGRESS ---------- -->
+  <div class="card">
+    <div class="pghead">
+      <span>⚡ Live Scrape Command Center</span>
+      <span class="pct" id="pct">0%</span>
+    </div>
+    <div class="track"><div class="fill" id="bar"></div></div>
+    <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px;">
+      <div style="background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:11px; padding:10px 12px;">
+        <div style="font-size:11px; color:var(--muted);">PAGES PROGRESS</div>
+        <div id="kpi-pages" style="font-size:18px; font-weight:800; color:#6ee7b7; margin-top:2px;">0</div>
+      </div>
+      <div style="background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:11px; padding:10px 12px;">
+        <div style="font-size:11px; color:var(--muted);">SCRAPED LIVE</div>
+        <div id="kpi-count" style="font-size:18px; font-weight:800; color:#c7d2fe; margin-top:2px;">0</div>
+      </div>
+      <div style="background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:11px; padding:10px 12px;">
+        <div style="font-size:11px; color:var(--muted);">RATE-LIMIT SHIELD</div>
+        <div id="kpi-shield" style="font-size:18px; font-weight:800; color:#34d399; margin-top:2px;">0 blocks</div>
+      </div>
+    </div>
+    <div class="phase" id="phase">🎬 shuru ho raha hai…</div>
+    <div id="live-pages" style="margin-top:6px; font-size:12.5px; font-weight:700; color:#6ee7b7;">📄 Pages done: 0 &nbsp;·&nbsp; 📦 Scraped so far: 0</div>
+    <div class="live">● LIVE — aap bina poora complete hue niche se abhi tak ka data download kar sakte ho.</div>
+    <div class="btnrow" id="live-dl" style="display:none; margin-top:12px;">
+      <a class="dl json" href="/download/{{ result.rid }}?fmt=json">⬇ Live JSON</a>
+      <a class="dl json" href="/download/{{ result.rid }}?fmt=jsonl">⬇ Live JSONL</a>
+      <a class="dl xlsx" href="/download/{{ result.rid }}?fmt=csv">⬇ Live CSV</a>
+      <a class="dl xlsx" href="/download/{{ result.rid }}?fmt=xlsx">⬇ Live Excel</a>
+      <button type="button" class="again" onclick="fetch('/api/stop/{{ result.rid }}',{method:'POST'})">⏹ Stop</button>
+    </div>
+    <pre class="log" id="wlog"></pre>
+  </div>
+  <script>
+    (function(){
+      var rid = "{{ result.rid }}";
+      var bar = document.getElementById("bar");
+      var pct = document.getElementById("pct");
+      var phase = document.getElementById("phase");
+      var wlog = document.getElementById("wlog");
+      var NAMES = {
+        "start":"Shuru ho raha hai", "detect":"Website pehchan rahe hain",
+        "pagination":"Saare pages dhoondh rahe hain",
+        "sitemap":"Sitemap se links nikal rahe hain",
+        "products":"Products nikal rahe hain",
+        "parse":"Product data padh rahe hain",
+        "enrich":"Extra details/specs bhar rahe hain",
+        "cache":"Cache se laa rahe hain",
+        "done":"Mukammal", "stopped":"Ruk gaya"
+      };
+      function poll(){
+        fetch("/api/status/" + rid).then(function(r){ return r.json(); })
+        .then(function(j){
+          var p = Math.min(100, Math.max(0, Number(j.pct)||0));
+          bar.style.width = p + "%";
+          pct.textContent = p + "%";
+          var nm = NAMES[j.phase] || j.phase || "";
+          var tel = "";
+          if (j.telemetry){
+            var pd = j.telemetry.pages_done || 0;
+            var pt = j.telemetry.pages_total || 0;
+            var pg = pt ? (" · 📄 " + pd + "/" + pt + " pages") : (pd ? (" · 📄 " + pd + " pages") : "");
+            tel = pg + "  ·  ⚡ " + j.telemetry.active_workers + "w · " + j.telemetry.req_per_sec + " req/s";
+          }
+          var lc = Number(j.live_count) || 0;
+          var pd = (j.telemetry && j.telemetry.pages_done) ? j.telemetry.pages_done : (Number(j.pages_done) || 0);
+          var pt = (j.telemetry && j.telemetry.pages_total) ? j.telemetry.pages_total : (Number(j.pages_total) || 0);
+          var rl = Number(j.rate_limits || (j.telemetry && j.telemetry.rate_limits) || 0);
+          var kpg = document.getElementById("kpi-pages");
+          var kcn = document.getElementById("kpi-count");
+          var ksh = document.getElementById("kpi-shield");
+          if (kpg) kpg.textContent = pd + (pt ? ("/" + pt) : "");
+          if (kcn) kcn.textContent = lc.toLocaleString();
+          if (ksh) ksh.textContent = rl + " blocks";
+          var pgEl = document.getElementById("live-pages");
+          if (pgEl){
+            pgEl.textContent = "📄 Pages done: " + pd + (pt ? ("/" + pt) : "") + "  ·  📦 Scraped so far: " + lc;
+          }
+          var dlBox = document.getElementById("live-dl");
+          if (dlBox && lc > 0){ dlBox.style.display = "flex"; }
+          phase.textContent = "🔹 " + nm + (j.msg ? "  ·  " + j.msg : "") + tel
+            + (lc ? "  ·  📦 " + lc + " products" : "");
+          if (j.log && j.log.length){
+            wlog.textContent = j.log.join("\n");
+            wlog.scrollTop = wlog.scrollHeight;
+          }
+          if (j.status === "done"){
+            setTimeout(function(){ location.href = "/result/" + rid; }, 500);
+            return;
+          }
+          if (j.status === "error"){
+            phase.textContent = "❌ ERROR: " + (j.msg || "kuch gadbad") +
+              " — dobara SCAN karo.";
+            pct.textContent = "✕";
+            return;
+          }
+          if (j.status === "missing"){ phase.textContent = j.msg; return; }
+          setTimeout(poll, 700);
+        }).catch(function(){ setTimeout(poll, 900); });
+      }
+      poll();
+    })();
+  </script>
+  {% endif %}
+
+  {% if result and not result.running %}
+  <!-- ---------- RESULT ---------- -->
+  <div class="ok">
+    <div class="big">✅ {{ result.total }} products mil gaye</div>
+    <div class="sub">⏱ {{ result.seconds }} sec &nbsp;·&nbsp; 🗂 Store:
+      {{ result.store }} &nbsp;·&nbsp; Fields: {{ result.labels }}
+      {% if result.sno %}&nbsp;·&nbsp; S.No ON{% endif %}</div>
+    {% for g in result.groups %}
+      <span class="pill">{{ g.type }} · {{ g.key }} → {{ g.count }}</span>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>⬇ Download karo (single merged file)</h2>
+    <div class="btnrow">
+      <a class="dl json" href="/download/{{ result.rid }}?fmt=json">
+        ⬇ JSON</a>
+      <a class="dl json" href="/download/{{ result.rid }}?fmt=jsonl">
+        ⬇ JSONL (13M+ fast)</a>
+      <a class="dl xlsx" href="/download/{{ result.rid }}?fmt=csv">
+        ⬇ CSV</a>
+      <a class="dl xlsx" href="/download/{{ result.rid }}?fmt=xlsx">
+        ⬇ Excel (.xlsx)</a>
+      <a class="again" href="/">↻ Naya scrape</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🧾 Scrape log</h2>
+    <pre class="log" style="margin-top:0;">{% for l in result.log %}{{ l }}
+{% endfor %}</pre>
+  </div>
+
+  {% if result.total %}
+  <div class="card">
+    <h2>📋 Data preview
+      {% if result.total > 50 %}<span style="color:var(--faint); font-weight:600;">
+        (pehle 50 — poora data JSON/Excel me)</span>{% endif %}</h2>
+    <div class="tablebox">
+      <table>
+        <thead><tr>{% if not result.sno %}<th>#</th>{% endif %}
+          {% for f in result.fields %}<th>{{ f }}</th>{% endfor %}
+        </tr></thead>
+        <tbody>
+        {% for row in result.rows %}
+          <tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+
+  <!-- ---------- FORM ---------- -->
+  <form method="post" id="scanform">
+    <div class="card">
+      <div class="step"><span class="badge">1</span>
+        <span class="lbl">Website link(s) ya keyword</span></div>
+      <textarea id="urls" name="urls"
+        placeholder="https://aeliyamarine.com/collections/vendors?q=appleton&#10;https://koi-bhi-website.com/products/...&#10;https://duusri-site.com/page1, https://duusri-site.com/page2&#10;ya sirf keyword: 'yanmar'"></textarea>
+      <div class="hint">💡 Har line pe ek link, YA comma ( , ) se multiple —
+        khud alag-alag ho jayenge. Search / collection / product / koi bhi page
+        chalega.</div>
+
+      <div class="grid2">
+        <div>
+          <label class="f" for="keyword">Keyword (optional — generic sites ke liye)</label>
+          <input type="text" id="keyword" name="keyword" placeholder="appleton">
+        </div>
+        <div>
+          <div class="step" style="margin-bottom:6px;">
+            <span class="badge">2</span>
+            <span class="lbl" style="font-size:14px;">Fields — kya extract karna hai</span>
+          </div>
+          <select id="fields" name="fields">
+            <option value="sirfnaam">👤 Sirf Naam</option>
+            <option value="nameprice" selected>🏷️ Naam + Price + SKU</option>
+            <option value="recommended">⭐ Recommended</option>
+            <option value="sabkuch">📦 Sab kuch</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label class="f" for="rate_profile">🛡 Rate-Limit Shield (Anti-Ban Mode)</label>
+          <select id="rate_profile" name="rate_profile">
+            <option value="safe">🛡 Safe (Human Delay — Zero 429 Risk)</option>
+            <option value="balanced" selected>⚖ Balanced (Smart AIMD — Fast &amp; Safe)</option>
+            <option value="turbo">⚡ Turbo (Max Speed — APIs / Bulk)</option>
+          </select>
+        </div>
+        <div>
+          <label class="f" for="workers">⚡ Concurrent Workers</label>
+          <select id="workers" name="workers">
+            <option value="64">64 workers (Safe Fast)</option>
+            <option value="128" selected>128 workers (Recommended)</option>
+            <option value="200">200 workers (Max Turbo)</option>
+            <option value="250">250 workers (Extreme)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label class="f" for="range">🌐 Scope</label>
+          <select id="range" name="range">
+            <option value="auto" selected>Auto (link jaisa)</option>
+            <option value="all">Poora Catalog (Shopify / Woo / Sitemap)</option>
+          </select>
+        </div>
+        <div>
+          <label class="f" for="page_mode">📄 Pagination Scope</label>
+          <select id="page_mode" name="page_mode" onchange="syncPageScope()">
+            <option value="all" selected>All Pages (poora pagination)</option>
+            <option value="one">One Page only (sirf 1 page)</option>
+            <option value="range">Page Range (From - To)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div id="page_num_box" style="display:flex; gap:10px; align-items:flex-end;">
+          <div style="flex:1;">
+            <label class="f" for="page_start">From Page</label>
+            <input type="number" id="page_start" name="page_start" value="1" min="1" max="10000" disabled>
+          </div>
+          <div style="flex:1;">
+            <label class="f" for="page_end">To Page</label>
+            <input type="number" id="page_end" name="page_end" value="5" min="1" max="10000" disabled>
+          </div>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <label class="check" style="margin-top:0; width:100%;">
+            <input type="checkbox" name="sno">
+            🔢 Serial Number (S.No) add karo
+          </label>
+        </div>
+      </div>
+
+      <details style="margin-top:14px; background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:10px 14px;">
+        <summary style="cursor:pointer; font-weight:700; font-size:13px; color:#c7d2fe;">⚙ Optional Hybrid AI &amp; Paid API Settings (Default: 100% Free Zero-AI)</summary>
+        <div class="grid2" style="margin-top:12px;">
+          <div>
+            <label class="check" style="margin-top:0;">
+              <input type="checkbox" name="use_ai">
+              🤖 Enable Optional AI Fallback (Ollama / Gemini / OpenAI)
+            </label>
+          </div>
+          <div>
+            <label class="f" for="ai_provider">AI Provider</label>
+            <select id="ai_provider" name="ai_provider">
+              <option value="ollama" selected>Ollama (Local Free)</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+              <option value="groq">Groq</option>
+            </select>
+          </div>
+        </div>
+        <label class="check" style="margin-top:10px;">
+          <input type="checkbox" name="use_paid_api">
+          🛡 Enable Level-3 Paid API Fallback (ZenRows / ScrapingBee / Firecrawl — requires .env key)
+        </label>
+      </details>
+
+      <div class="step" style="margin:18px 0 0;">
+        <span class="badge">3</span>
+        <span class="lbl">SCAN chalao</span>
+      </div>
+      <div class="btnrow" style="margin-top:10px;">
+        <button class="btn" id="go" type="submit">🚀 SCAN &amp; EXPORT</button>
+      </div>
+      <div class="hint">⚠ Poora catalog (2L+ products) web pe thoda slow ho sakta
+        hai — aise ke liye search / collection / direct link best. Pehli baar
+        nayi site = ~seconds, dobara = instant (cache).</div>
+    </div>
+  </form>
+
+  <div class="foot">Majdi Data Scraper · smart universal engine</div>
+</div>
+<script>
+  function syncPageScope(){
+    var m = (document.getElementById("page_mode")||{}).value || "all";
+    var ps = document.getElementById("page_start");
+    var pe = document.getElementById("page_end");
+    if (ps) ps.disabled = (m === "all");
+    if (pe) pe.disabled = (m !== "range");
+  }
+  syncPageScope();
+  var f = document.getElementById("scanform");
+  if (f){
+    f.addEventListener("submit", function(){
+      var b = document.getElementById("go");
+      if (b){ b.disabled = true; b.textContent = "⏳ Scraping…"; }
+    });
+  }
+</script>
+</body>
+</html>

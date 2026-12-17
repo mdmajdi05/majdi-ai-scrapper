@@ -1,0 +1,20 @@
+[Unit]
+Description=Majdi Data Scraper Web
+After=network.target
+
+[Service]
+Type=simple
+User=majdi
+Group=majdi
+WorkingDirectory=/opt/majdi
+# workers=1 zaroori — app ke andar ek SCRAPE_LOCK hai (ek time ek scrape)
+# threads=8 -> server pages fast serve karta hai; timeout badha rakha hai
+ExecStart=/opt/majdi/venv/bin/gunicorn --workers 1 --threads 8 \
+  --timeout 600 --graceful-timeout 60 \
+  --bind 127.0.0.1:5000 web_app:app
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

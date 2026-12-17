@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layer 9 — Proxy &amp; Network Management</title>
+<style>
+  :root{ --bg:#070b1c; --card:rgba(255,255,255,.05); --border:rgba(255,255,255,.12);
+    --text:#e8ecf8; --muted:#93a0bd; --accent:#6366f1; --green:#10b981; --red:#f43f5e; }
+  *{ box-sizing:border-box; }
+  body{ font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); margin:0; padding:20px; }
+  .wrap{ max-width:1160px; margin:0 auto; }
+  .top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+  a.back{ color:#a5b4fc; text-decoration:none; font-weight:700; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
+  .kpi{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; }
+  .kpi .v{ font-size:22px; font-weight:800; }
+  .kpi .l{ font-size:12px; color:var(--muted); }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:16px; }
+  input,select,textarea{ background:rgba(0,0,0,.35); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:8px 10px; font-family:inherit; }
+  button{ background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; }
+  button.sec{ background:rgba(255,255,255,.1); }
+  button.danger{ background:var(--red); }
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  th,td{ border-bottom:1px solid var(--border); padding:8px; text-align:left; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  pre{ background:#040712; border:1px solid var(--border); border-radius:10px; padding:12px; max-height:220px; overflow:auto; font-size:12px; color:#a5b4fc; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 style="margin:0;">🔌 Layer 9 — Proxy &amp; Network Management</h1>
+    <a class="back" href="/">← Back to Scraper</a>
+  </div>
+
+  <div class="grid" id="kpis"></div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">⚙️ Proxy Configuration</h3>
+    <div class="row">
+      <label><input type="checkbox" id="cfg_en"> Enable Proxy</label>
+      <label><input type="checkbox" id="cfg_hc"> Health Check</label>
+      <label><input type="checkbox" id="cfg_fo"> Auto Failover (transport only)</label>
+      <select id="cfg_strat">
+        {% for s in strategies %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+      <input type="text" id="cfg_reg" placeholder="Region (e.g. US)" style="width:130px;">
+      <button onclick="saveCfg()">Save Config</button>
+      <button class="sec" onclick="validateAll()">🔍 Validate All</button>
+    </div>
+    <div id="prov_stats" style="margin-top:10px; font-size:12.5px; color:var(--muted);"></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">➕ Add Proxy / Import CSV</h3>
+    <div class="row" style="margin-bottom:10px;">
+      <input id="p_url" placeholder="http://host:port or socks5://host:port" style="flex:2; min-width:220px;">
+      <select id="p_type">
+        <option value="http">http</option><option value="https">https</option>
+        <option value="socks5">socks5</option><option value="datacenter">datacenter</option>
+        <option value="residential">residential</option><option value="mobile">mobile</option>
+      </select>
+      <input id="p_prov" placeholder="provider" value="custom" style="width:110px;">
+      <input id="p_reg" placeholder="region (US)" style="width:95px;">
+      <label style="font-size:12px;"><input type="checkbox" id="p_rv"> Verified</label>
+      <input id="p_user" placeholder="username" style="width:110px;">
+      <input id="p_pass" type="password" placeholder="password" style="width:110px;">
+      <button onclick="addProxy()">Add</button>
+    </div>
+    <textarea id="csv_box" rows="3" style="width:100%;" placeholder="CSV: proxy_url,proxy_type,provider,region,region_verified,username,password,weight"></textarea>
+    <div style="margin-top:8px;"><button class="sec" onclick="importCSV()">📄 Import CSV</button></div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">📋 Registered Proxies (credentials masked)</h3>
+    <div style="overflow:auto;">
+      <table>
+        <thead><tr><th>ID</th><th>URL</th><th>Auth</th><th>Type</th><th>Provider</th><th>Region</th><th>Health</th><th>Latency</th><th>OK/Fail</th><th>Actions</th></tr></thead>
+        <tbody id="ptable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">🧾 Proxy Usage &amp; Failover Logs</h3>
+    <pre id="plogs"></pre>
+  </div>
+</div>
+<script>
+async function loadAll(){
+  const r = await fetch("/api/proxies");
+  const d = await r.json();
+  const s = d.summary, c = d.config;
+  document.getElementById("cfg_en").checked = !!c.enable_proxy;
+  document.getElementById("cfg_hc").checked = !!c.health_check;
+  document.getElementById("cfg_fo").checked = !!c.auto_failover;
+  document.getElementById("cfg_strat").value = c.strategy;
+  document.getElementById("cfg_reg").value = c.preferred_region || "";
+  document.getElementById("kpis").innerHTML = [
+    ["Total", s.total_proxies], ["Active", s.active_proxies],
+    ["Healthy", s.healthy_proxies], ["Unhealthy", s.unhealthy_proxies],
+    ["Avg Latency", s.avg_latency_ms + " ms"], ["Success", s.total_success], ["Failures", s.total_failures]
+  ].map(x => `<div class="kpi"><div class="v">${x[1]}</div><div class="l">${x[0]}</div></div>`).join("");
+  document.getElementById("prov_stats").textContent = "Provider usage: " + JSON.stringify(s.providers);
+  document.getElementById("ptable").innerHTML = d.proxies.map(p => `
+    <tr>
+      <td>${p.proxy_id}</td><td>${p.proxy_url}</td><td>${p.has_auth ? "Yes" : "No"}</td>
+      <td>${p.proxy_type}</td><td>${p.provider}</td><td>${p.region || "—"}</td>
+      <td>${p.health_status}</td><td>${p.latency_ms} ms</td><td>${p.success_count}/${p.failure_count}</td>
+      <td>
+        <button class="sec" onclick="toggleProxy('${p.proxy_id}', ${!p.enabled})">${p.enabled ? "Disable" : "Enable"}</button>
+        <button class="danger" onclick="delProxy('${p.proxy_id}')">Delete</button>
+      </td>
+    </tr>`).join("");
+  const lg = await (await fetch("/api/proxies/logs?limit=50")).json();
+  document.getElementById("plogs").textContent = (lg.logs || []).map(x =>
+    `${x.ts} | ${x.proxy_id} | ${x.domain} | ${x.event} [${x.category}] ${x.latency_ms}ms | ${x.detail}`
+  ).join("\n") || "No logs yet.";
+}
+async function saveCfg(){
+  await fetch("/api/proxies/config", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+    enable_proxy: document.getElementById("cfg_en").checked,
+    health_check: document.getElementById("cfg_hc").checked,
+    auto_failover: document.getElementById("cfg_fo").checked,
+    strategy: document.getElementById("cfg_strat").value,
+    preferred_region: document.getElementById("cfg_reg").value
+  })});
+  loadAll();
+}
+async function addProxy(){
+  const r = await fetch("/api/proxies", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+    proxy_url: document.getElementById("p_url").value,
+    proxy_type: document.getElementById("p_type").value,
+    provider: document.getElementById("p_prov").value,
+    region: document.getElementById("p_reg").value,
+    region_verified: document.getElementById("p_rv").checked,
+    username: document.getElementById("p_user").value,
+    password: document.getElementById("p_pass").value
+  })});
+  const j = await r.json();
+  if (!j.ok) alert(j.error);
+  loadAll();
+}
+async function importCSV(){
+  const r = await fetch("/api/proxies/import-csv", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+    csv_text: document.getElementById("csv_box").value
+  })});
+  const j = await r.json();
+  alert(`Added ${j.added} proxies. Errors: ${j.errors.length}`);
+  loadAll();
+}
+async function toggleProxy(id, en){
+  await fetch("/api/proxies/" + id, {method:"PATCH", headers:{"Content-Type":"application/json"}, body:JSON.stringify({enabled:en})});
+  loadAll();
+}
+async function delProxy(id){
+  await fetch("/api/proxies/" + id, {method:"DELETE"});
+  loadAll();
+}
+async function validateAll(){
+  await fetch("/api/proxies/validate", {method:"POST"});
+  loadAll();
+}
+loadAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+========================================
+  MAJDI DATA SCRAPER — USE KAREIN (2 min)
+  Majdi Data Scraper v2
+========================================
+
+YE KYA HAI:
+Kisi bhi website ka link paste karo -> saare products
+automatic nikal aate hain -> JSON ya Excel file milti hai.
+
+KAISE CHALAYEIN:
+1) Internet on rakho (scraping online hoti hai).
+2) MajdiDataScraper.exe pe DOUBLE-CLICK karo.
+   - Pehli baar Windows ka warning aayega:
+     "Windows protected your PC" -> "More info" -> "Run anyway"
+   - Antivirus bhi thoda poochh sakega -> Allow / Run anyway
+     (ye app safe hai, bhai ne khud banaya hai)
+3) App khulta hai (Majdi Data Scraper).
+
+USE (4 step):
+  Step 1 - Box me website ka LINK paste karo
+           (jaise: kisi shop ka search/collection page)
+           Range: Auto hi rakho (ya Poora catalog — sirf Shopify store ke liye)
+  Step 2 - File name likho, Format chuno (JSON / Excel .xlsx / Dono),
+           Save kahan karne ka folder choose karo (Browse se)
+  Step 3 - "SCAN" button dabao -> products milte hain
+           (dobara same link pe scan karo to INSTANT — cache)
+  Step 4 - Fields chuno (Naam, Price, SKU, Description...)
+           -> "EXPORT (JSON / Excel)" dabao
+           -> file save ho jati hai chosen folder me
+
+EXPORT FILE KAHA MILTI HAI?
+Jahan tumne "Save kahan" me folder choose kiya — default me
+scraped_data folder, exe ke paas.
+
+KAM CHALNA/ISSUES:
+- Amazon / Flipkart / Redbubble jaise bade sites block karti
+  hain scraping (legal protection) — unka data nahi aayega.
+- JavaScript-only sites (Zazzle etc.) bhi nahi aa sakte.
+- Poora catalog = bade store me time lagega; search/collection
+  link use karo to tez milega.
+
+SHAKE KARO FUN! 🚀
+========================================
